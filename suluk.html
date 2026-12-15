@@ -1134,7 +1134,8 @@ function openStudent(k,refresh){
   openKey=k; imp.open=false; if(!refresh){sheetMode='list';noticeId=null;}
   const c=$('#sheetCard');
   let body='';
-  if(sheetMode==='edit'){
+  if(sheetMode==='forms'){body=formsPanel(s);}
+  else if(sheetMode==='edit'){
     const r=records.find(x=>x.id===editId);
     if(!r){sheetMode='list';return openStudent(k,true);}
     body=editForm(r);
@@ -1150,7 +1151,7 @@ function openStudent(k,refresh){
       <div class="tile"><b>${s.score}</b><span>درجة السلوك من 100</span></div>
       <div class="tile"><b>${Math.max(0,80-s.ded)}</b><span>الإيجابي من 80 (حُسم ${s.ded})</span></div>
       <div class="tile star"><b>+${s.excPts}</b><span>السلوك المتميز</span></div></div>
-      ${canWrite?`<div class="actions"><button class="btn sm" id="addFor">رصد مخالفة لها</button><button class="btn sm starbtn" id="addExc">رصد سلوك متميز لها</button>${hosted?'':'<button class="btn sm ghost" id="printR">طباعة تقرير الطالبة</button>'+(s.recs.some(isExc)?'<button class="btn sm ghost" id="printXF">نموذج السلوك المتميز</button>':'')}</div>`:(hosted?'':'<div class="actions"><button class="btn sm ghost" id="printR">طباعة تقرير الطالبة</button></div>')}
+      ${canWrite?`<div class="actions"><button class="btn sm" id="addFor">رصد مخالفة لها</button><button class="btn sm starbtn" id="addExc">رصد سلوك متميز لها</button>${hosted?'':'<button class="btn sm" id="openForms">📄 النماذج الرسمية</button><button class="btn sm ghost" id="printR">طباعة تقرير الطالبة</button>'}</div>`:(hosted?'':'<div class="actions"><button class="btn sm" id="openForms">📄 النماذج الرسمية</button><button class="btn sm ghost" id="printR">طباعة تقرير الطالبة</button></div>')}
       ${(()=>{const a=attStats(s.key);return `<div class="row click" style="border:1px solid var(--line);border-radius:var(--r);margin-top:12px" data-abs="${esc(s.key)}"><span class="stripe" style="background:var(--d5)"></span><div class="main"><div class="t">المواظبة: ${a.score} من 100</div><div class="s">أيام الغياب: ${a.unexc} دون عذر · ${a.exc} بعذر</div></div><span class="chip ghost">عرض الغياب</span></div>`;})()}
       ${(()=>{try{return studValBox(s);}catch(e){return ''}})()}<h2>السجل</h2><div class="panel">${s.recs.map(r=>recRow(r,false)).join('')}</div>`;
   }
@@ -1532,11 +1533,128 @@ async function doRestore(){
 function printHead(title){
   return `<div class="ph"><div>المملكة العربية السعودية<br>وزارة التعليم${settings.region?'<br>'+esc(settings.region):''}<br>${esc(settings.school||DEF_SCHOOL)}</div><div style="text-align:left">التاريخ: ${hijri(today())}</div></div><h3>${title}</h3>`;
 }
-function doPrint(html){$('#printArea').innerHTML=html+`<div class="foot">منصة السلوك والانضباط · إعداد عواطف الوسيدي · جميع الحقوق محفوظة ©</div>`;window.print();}
-function printNotice(r,s){
+function doPrint(html,official){$('#printArea').innerHTML=html+(official?'':`<div class="foot">منصة السلوك والانضباط · إعداد عواطف الوسيدي · جميع الحقوق محفوظة ©</div>`);window.print();}
+function printNotice(r,s){if(!/^التأخر/.test(r.violation||'')){doPrint(ofNotice(r,s),true);return;}
   const body=noticeText(r,s,true).split('\n\n').slice(2).join('\n\n');
   doPrint(printHead('إشعار ولي أمر الطالبة بملاحظة سلوكية')+`<div class="pre">${esc(body)}</div><div class="sig"><span>توقيع ولي الأمر: ....................</span><span>الختم</span></div>`);
 }
+/* ===== النماذج الرسمية — قواعد السلوك والمواظبة 1447هـ (الإصدار الخامس) ===== */
+const OF={
+ td:'border:1px solid #444;padding:6px 5px;font-size:12px;vertical-align:middle',
+ th:'border:1px solid #444;padding:6px 5px;font-size:12px;background:#eee;font-weight:700',
+ dots:n=>'.'.repeat(n||30),
+ head(title,conf){return `<div style="display:flex;justify-content:space-between;align-items:flex-start;font-size:12.5px;line-height:1.9"><div>المملكة العربية السعودية<br>وزارة التعليم</div><div style="text-align:center;font-weight:700;font-size:14px">وزارة التعليم<br><span style="font-size:10px;font-weight:400">Ministry of Education</span></div><div>المنطقة/المحافظة: ${esc(settings.region||'تعليم القصيم')}<br>المدرسة: ${esc(settings.school||DEF_SCHOOL)}</div></div>${conf?`<div style="text-align:center;margin-top:14px;font-weight:700">${conf}</div>`:''}<h3 style="text-align:center;margin:${conf?6:22}px 0 18px;font-size:17px">${title}</h3>`;},
+ line(l,v,w){return `<span style="display:inline-block;min-width:${w||40}%;margin:4px 0"><b>${l}</b> ${v?esc(v):OF.dots(40)}</span>`;},
+ sig(t,name,extra){return `<div style="font-size:12.5px;line-height:2.2;min-width:30%"><b>${t}</b><br>الاسم: ${name?esc(name):OF.dots(28)}<br>التوقيع: ${OF.dots(28)}<br>${extra===false?'':'التاريخ: '+OF.dots(28)}</div>`;},
+ sigs(...a){return `<div style="display:flex;justify-content:space-between;gap:10px;margin-top:26px">${a.join('')}</div>`;},
+ page(h){return `<div style="page-break-after:always;break-after:page;font-size:13px;line-height:1.9">${h}</div>`;},
+ cls(s){return (s.grade||'')+(s.sec?' / '+s.sec:'');},
+ prin(){return settings.principal||DEF_PRINCIPAL;},
+ viols(s){return s.recs.filter(r=>!isExc(r)).slice().sort((a,b)=>(a.date||'').localeCompare(b.date||''));},
+ steps(r){const p=r.proc&&PROCS[D(r.degree)]&&PROCS[D(r.degree)][r.proc-1];return r.steps||(p?p.steps:[]);},
+ dayName(iso){try{return new Intl.DateTimeFormat('ar-SA',{weekday:'long'}).format(new Date(iso+'T12:00:00'));}catch(e){return '';}}
+};
+/* 1. نموذج الالتزام المدرسي */
+function ofCommit(name,grade,sec){return OF.page(OF.head('نموذج الالتزام المدرسي')+`<div>${OF.line('الاسم:',name,100)}<br>${OF.line('المرحلة:','الثانوية')}${OF.line('الصف:',grade+(sec?' / '+sec:''))}</div>
+ <div style="border:1px solid #444;padding:10px;margin-top:12px"><b>خاص بالطالب/الطالبة</b><p>نعم أنا الطالب/الطالبة الموضح اسمه وبياناته أعلاه. قد اطلعت على محتوى قواعد السلوك والمواظبة. وبناء عليه أتعهد أن ألتزم بالأنظمة والتعليمات الخاصة بقواعد السلوك والمواظبة.</p>التوقيع: ${OF.dots(30)} &nbsp;&nbsp; التاريخ: &nbsp; / &nbsp; / 14 هـ</div>
+ <div style="border:1px solid #444;padding:10px;margin-top:12px"><b>خاص بولي الأمر</b><p>نعم أنا ولي أمر الطالب/الطالبة الموضح اسمه وبياناته أعلاه. قد اطلعت على محتوى قواعد السلوك والمواظبة. وبناء عليه أتعهد أن أتعاون مع إدارة المدرسة في سبيل مصلحة ابني/ابنتي، ليكون ملتزمًا بالأنظمة والتعليمات الخاصة بقواعد السلوك والمواظبة، وأتحمل مسؤولية صحة أرقام التواصل التالية:</p>
+ الاسم: ${OF.dots(40)}<br>التوقيع: ${OF.dots(30)} &nbsp;&nbsp; التاريخ: &nbsp; / &nbsp; / 14 هـ<br>العمل: ${OF.dots(25)} هاتف العمل: ${OF.dots(20)}<br>هاتف المنزل: ${OF.dots(20)} رقم الجوال: ${OF.dots(20)}<br>رقم آخر: ${OF.dots(20)}</div>
+ <p style="font-size:12px"><b>ملحوظة:</b><br>1. يؤخذ توقيع الطالب وولي الأمر في بداية العام الدراسي.<br>2. تحفظ النماذج في ملف خاص لدى وكيل/وكيلة شؤون الطلبة.</p>`);}
+/* 3. نموذج خطة تعديل السلوك */
+function ofPlan(p,name,S){const v=VALUES.find(x=>x.k===valKey(p.value))||{n:''};const info=rosterIdx.get(norm(name))||{};const g=(S&&S.grade)||p.grade||info.grade||'',sc=(S&&S.sec)||p.section||info.section||'';
+ const vio=records.filter(r=>!isAbsKind(r)&&!isExc(r)&&norm(r.name)===norm(name)).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
+ const st=(p.steps||[]).map(x=>x.t);const obsT=`<table style="width:100%;border-collapse:collapse;text-align:center;margin:6px 0"><tr><th style="${OF.th}">فترة الملاحظة</th><th style="${OF.th}">التاريخ</th><th style="${OF.th}">اليوم</th>${[1,2,3,4,5].map(i=>`<th style="${OF.th}">${i}</th>`).join('')}<th style="${OF.th}">المجموع</th></tr>${[1,2].map(()=>`<tr>${('<td style="'+OF.td+';height:26px"></td>').repeat(9)}</tr>`).join('')}</table>`;
+ return OF.page(OF.head('نموذج خطة تعديل السلوك')+`<b>أولًا: البيانات الأولية:</b><br>${OF.line('اسم الطالب:',name)}${OF.line('الصف:',g)}${OF.line('الفصل:',sc,15)}<br>${OF.line('تاريخ الميلاد:','',30)}${OF.line('العمر الزمني:','',30)}<br>${OF.line('تاريخ البداية:',p.start?hijri(p.start):'')}${OF.line('تاريخ النهاية:',p.review?hijri(p.review):'')}
+ <br><b>ثانيًا: تحديد المشكلة السلوكية:</b><br>${OF.line('المشكلة السلوكية:',vio?vio.violation:'',60)}${OF.line('درجتها:',vio?DEGNAMES[D(vio.degree)]:'',25)}<br>وصف المشكلة السلوكية: ${esc(p.goal?('الهدف: '+p.goal):'')||OF.dots(80)}<br>المظاهر السلوكية التي تبدو عند الطالب: ${OF.dots(70)}
+ <br><b>ثالثًا: قياس شدة أو تكرار السلوك:</b>${obsT}
+ <b>رابعًا: تحديد المشكلة السلوكية:</b><br>1. المثيرات القبلية للسلوك: ${OF.dots(60)}<br>2. المثيرات البعدية: ${OF.dots(70)}<br>3. ما الذي يحققه الطالب/الطالبة من خلال السلوك غير المرغوب فيه؟ ${OF.dots(30)}<br>4. الإجراءات السابقة التي تم استخدامها للحد من السلوك من قبل المعلم/المعلمة: ${OF.dots(30)}
+ <br><b>متابعة السلوك:</b>${obsT}
+ <b>خامسًا: تصميم خطة تعديل السلوك</b><br>تعريف السلوك المرغوب في إكسابه للطالب/الطالبة إجرائيًا: ${esc(v.obs||p.goal||'')||OF.dots(60)}<br>الإجراءات المستخدمة للحد من السلوك غير المرغوب فيه وتساعد على تحقيق السلوك المرغوب:<br>${['الأول','الثاني','الثالث','الرابع','الخامس','السادس'].map((n,i)=>`الإجراء ${n}: ${st[i]?esc(st[i]):OF.dots(70)}`).join('<br>')}
+ <br><b>سادسًا: تقييم فاعلية الخطة أو البرنامج:</b><br>رأي وكيل/وكيلة المدرسة: ${OF.dots(70)}<br>رأي معلم/معلمة الفصل: ${OF.dots(70)}<br>رأي ولي الأمر: ${OF.dots(75)}
+ ${OF.sigs(OF.sig('القائم بتعديل السلوك (معلم/معلمة – موجه طلابي/موجهة طلابية)',''))}`);}
+/* 5. نموذج رصد مشكلة سلوكية */
+function ofViolRec(s){const V=OF.viols(s);const rows=V.map(r=>`<tr><td style="${OF.td}">${esc(r.violation)} — الدرجة ${DEGNAMES[D(r.degree)]}</td><td style="${OF.td};white-space:nowrap">${hijri(r.date)}</td><td style="${OF.td};text-align:center">${dedOf(r)}</td><td style="${OF.td}">${OF.steps(r).map(esc).join('، ')||'—'}</td><td style="${OF.td};white-space:nowrap">${hijri(r.date)}</td><td style="${OF.td}"></td><td style="${OF.td}"></td></tr>`);
+ while(rows.length<8)rows.push(`<tr>${('<td style="'+OF.td+';height:30px"></td>').repeat(7)}</tr>`);
+ return OF.page(OF.head('نموذج رصد مشكلة سلوكية')+`${OF.line('اسم الطالب/ الطالبة:',s.name,100)}<br>${OF.line('الصف:',s.grade)}${OF.line('الفصل:',s.sec||'')}
+ <table style="width:100%;border-collapse:collapse;margin-top:8px"><tr><th style="${OF.th}">المشكلة السلوكية نوعها ودرجتها</th><th style="${OF.th}">تاريخها</th><th style="${OF.th}">درجات السلوك المحسومة</th><th style="${OF.th}">الإجراءات المتخذة</th><th style="${OF.th}">تاريخ الإجراء</th><th style="${OF.th}">توقيع الطالب</th><th style="${OF.th}">توقيع ولي الأمر</th></tr>${rows.join('')}</table>
+ ${OF.sigs(OF.sig('مدير/مديرة المدرسة',OF.prin()))}`);}
+/* 6. نموذج فرص تعويض درجات السلوك الإيجابي */
+function ofComp(s){const V=OF.viols(s);const X=s.recs.filter(isExc).slice().sort((a,b)=>(a.date||'').localeCompare(b.date||''));let xi=0;
+ const rows=V.map(r=>{let need=dedOf(r),got=0;const used=[];while(need>0&&xi<X.length){const x=X[xi];if((x.date||'')<(r.date||'')){xi++;continue;}used.push(x);got+=(+x.points||0);need-=(+x.points||0);xi++;}
+  return `<tr><td style="${OF.td}">${esc(r.violation)} — الدرجة ${DEGNAMES[D(r.degree)]}</td><td style="${OF.td};text-align:center">${dedOf(r)}</td><td style="${OF.td}">${used.map(x=>esc(x.practice||'')+' ('+hijri(x.date)+')').join('، ')}</td><td style="${OF.td};text-align:center">${got||''}</td><td style="${OF.td}"></td></tr>`;});
+ while(rows.length<8)rows.push(`<tr>${('<td style="'+OF.td+';height:30px"></td>').repeat(5)}</tr>`);
+ return OF.page(OF.head('نموذج فرص تعويض درجات السلوك الإيجابي')+`${OF.line('اسم الطالب/ الطالبة:',s.name,100)}<br>${OF.line('المرحلة:','الثانوية')}${OF.line('الصف:',OF.cls(s))}
+ <table style="width:100%;border-collapse:collapse;margin-top:8px"><tr><th style="${OF.th}">المشكلة السلوكية نوعها ودرجتها</th><th style="${OF.th}">درجات السلوك المحسومة</th><th style="${OF.th}">فرص التعويض</th><th style="${OF.th}">الدرجات المكتسبة</th><th style="${OF.th}">توقيع الطالب</th></tr>${rows.join('')}</table>
+ ${OF.sigs(OF.sig('مدير/مديرة المدرسة',OF.prin()))}`);}
+/* 7. إحالة طالب/طالبة */
+function ofRefer(r,s){return OF.page(OF.head('إحالة طالب/ـة','سري')+`<p>المكرم الموجه الطلابي / الموجهة الطلابية</p><p>السلام عليكم ورحمة الله وبركاته</p>
+ <p>نحيل إليكم الطالب/الطالبة: <b>${esc(s.name)}</b><br>بالصف: <b>${esc(OF.cls(s))}</b> ذي المشكلة السلوكية من الدرجة: <b>${DEGNAMES[D(r.degree)]}</b> وهي: <b>${esc(r.violation)}</b></p>
+ <p>يرجى منكم متابعة الطالب/الطالبة ودراسة حالته/حالتها، ووضع الحلول التربوية والعلاجية المناسبة.</p>
+ <div style="display:flex;justify-content:space-between;margin-top:40px">${OF.sig('وكيل/وكيلة شؤون الطلبة','')}<div style="padding-top:30px"><b>الختم</b></div></div>`);}
+/* 8. تعهد سلوكي */
+function ofPledge(r,s){return OF.page(OF.head('تعهد سلوكي')+`<p>أنا الطالب/الطالبة: <b>${esc(s.name)}</b><br>بالصف: <b>${esc(OF.cls(s))}</b><br>أنني قمت في يوم: <b>${esc(OF.dayName(r.date))}</b> الموافق: <b>${hijri(r.date)}</b><br>بمشكلة سلوكية من الدرجة: <b>${DEGNAMES[D(r.degree)]}</b><br>وهي: <b>${esc(r.violation)}</b></p><p>وأتعهد بعدم تكرار أي مشكلة سلوكية مستقبلًا. وعلى ذلك جرى التوقيع.</p>
+ ${OF.sigs(OF.sig('الطالب/الطالبة',s.name),OF.sig('ولي الأمر',''),OF.sig('مدير/مديرة المدرسة',OF.prin()))}`);}
+/* 9. إشعار ولي أمر الطالب/الطالبة بمشكلة سلوكية */
+function ofNotice(r,s){const st=OF.steps(r);return OF.page(OF.head('إشعار ولي أمر الطالب/الطالبة بمشكلة سلوكية','سري')+`<p>المكرم ولي أمر الطالب/الطالبة: <b>${esc(s.name)}</b><br>بالصف: <b>${esc(OF.cls(s))}</b></p><p>السلام عليكم ورحمة الله وبركاته</p>
+ <p>نشعركم بأن الطالب/الطالبة قام/قامت بمشكلة سلوكية من الدرجة: <b>${DEGNAMES[D(r.degree)]}</b><br>وهي: <b>${esc(r.violation)}</b> (${hijri(r.date)})</p>
+ <p>وقد قُررت الإجراءات التالية حياله/حيالها وفق ما ورد في قواعد السلوك والمواظبة:</p><ol>${(st.length?st:['','','']).map(x=>`<li>${x?esc(x):OF.dots(80)}</li>`).join('')}</ol>
+ <p>لذا يرجى منكم المتابعة والتعاون مع المدرسة بما يسهم في انضباط سلوك ابنكم/ابنتكم.</p>
+ <div style="display:flex;justify-content:space-between;margin-top:30px">${OF.sig('مدير/مديرة المدرسة',OF.prin(),false)}<div style="padding-top:30px"><b>الختم</b></div></div>`);}
+/* 10. خطاب دعوة ولي الأمر */
+function ofInvite(s,purpose){return OF.page(OF.head('خطاب دعوة ولي الأمر')+`<p>المكرم ولي أمر الطالب/الطالبة: <b>${esc(s.name)}</b><br>بالصف: <b>${esc(OF.cls(s))}</b></p><p>السلام عليكم ورحمة الله وبركاته</p>
+ <p>نأمل منكم الحضور إلى المدرسة في يوم: ${OF.dots(20)} الموافق: &nbsp; / &nbsp; / 14 هـ<br>لمقابلة مدير/مديرة المدرسة، وذلك بهدف: ${purpose?'<b>'+esc(purpose)+'</b>':OF.dots(60)}</p><p>شاكرين لكم تعاونكم معنا لتحقيق مصلحة الطالب.</p>
+ <div style="display:flex;justify-content:space-between;margin-top:20px">${OF.sig('مدير/مديرة المدرسة',OF.prin())}<div style="padding-top:30px"><b>الختم</b></div></div>
+ <div style="border:1px solid #444;padding:10px;margin-top:20px"><b>رد ولي الأمر:</b><br>□ أقر بالعلم، وسأحضر في الموعد المحدد.<br>□ أقر بالعلم، وأرغب بتغيير الموعد (خلال نفس الأسبوع)، وذلك في يوم ${OF.dots(15)} الموافق &nbsp; / &nbsp; / 14 هـ<br>الاسم: ${OF.dots(30)}<br>التوقيع: ${OF.dots(30)}<br>التاريخ: ${OF.dots(30)}</div>`);}
+/* 11. محضر ضبط واقعة */
+function ofSeize(r,s){return OF.page(OF.head('محضر ضبط واقعة','سري')+`${OF.line('اسم الطالب/ الطالبة:',s.name,100)}<br>${OF.line('المرحلة:','الثانوية')}${OF.line('الصف:',OF.cls(s))}<br>${OF.line('المشكلة السلوكية:',r?r.violation:'',60)}${OF.line('درجتها:',r?DEGNAMES[D(r.degree)]:'',25)}
+ <p>نوع المشاهدة المضبوطة: □ صور &nbsp; □ مقاطع فيديو &nbsp; □ محادثات &nbsp; □ أخرى ${OF.dots(25)}</p><p>مكان ضبط الواقعة: ${OF.dots(60)}</p><b>شهود الواقعة:</b>
+ <table style="width:100%;border-collapse:collapse;margin-top:6px"><tr><th style="${OF.th}">م</th><th style="${OF.th}">الاسم</th><th style="${OF.th}">الوظيفة</th><th style="${OF.th}">العمل المسند إليه</th><th style="${OF.th}">التوقيع</th></tr>${[1,2,3,4,5,6,7].map(i=>`<tr><td style="${OF.td};text-align:center">${i}</td>${('<td style="'+OF.td+';height:26px"></td>').repeat(4)}</tr>`).join('')}</table>
+ ${OF.sigs(OF.sig('الطالب/الطالبة',s.name),OF.sig('ولي الأمر',''),OF.sig('مدير/مديرة المدرسة',OF.prin()))}`);}
+/* 12. محضر اجتماع لجنة التوجيه الطلابي */
+function ofCommittee(m,r,s){const rows=[['وكيل/وكيلة المدرسة لشؤون الطلبة','رئيس/رئيسة'],['وكيل/وكيلة المدرسة للشؤون التعليمية','عضو'],['الموجه الطلابي/الموجهة الطلابية','مقرر/مقررة'],['معلم متميز/معلمة متميزة','عضو'],['معلم متميز/معلمة متميزة','عضو'],['معلم متميز/معلمة متميزة','عضو']];
+ const box=t=>`<div style="border:1px solid #444;min-height:46px;padding:6px;white-space:pre-wrap">${t?esc(t):''}</div>`;
+ return OF.page(OF.head('محضر اجتماع لجنة التوجيه الطلابي بالمدرسة','سري')+`${m&&m.date?`<p>التاريخ: <b>${hijri(m.date)}</b>${m.no?' &nbsp; رقم الاجتماع: <b>'+esc(m.no)+'</b>':''}</p>`:''}
+ <table style="width:100%;border-collapse:collapse"><tr><th style="${OF.th}">م</th><th style="${OF.th}">اسم العضو المشارك</th><th style="${OF.th}">الوظيفة</th><th style="${OF.th}">العمل المسند إليه</th><th style="${OF.th}">التوقيع</th></tr>${rows.map((x,i)=>`<tr><td style="${OF.td};text-align:center">${i+1}</td><td style="${OF.td};height:26px"></td><td style="${OF.td}">${x[0]}</td><td style="${OF.td}">${x[1]}</td><td style="${OF.td}"></td></tr>`).join('')}</table>
+ <p style="margin-bottom:2px"><b>عناصر الاجتماع:</b></p>${box(m&&m.ag||(s?'دراسة حالة الطالبة: '+s.name+' — '+OF.cls(s):''))}
+ <p style="margin-bottom:2px"><b>وصف المشكلة السلوكية:</b></p>${box(r?r.violation+' ('+hijri(r.date)+')':(m&&m.stu)||'')}
+ <p style="margin-bottom:2px"><b>تصنيف المشكلة السلوكية درجةً ونوعًا:</b></p>${box(r?'الدرجة '+DEGNAMES[D(r.degree)]:'')}
+ <p style="margin-bottom:2px"><b>قرارات اللجنة:</b></p>${box(m&&m.dec||'')}
+ ${OF.sigs(OF.sig('مدير/مديرة المدرسة',OF.prin()))}`);}
+/* 15/16. نموذج إجراءات الغياب بعذر / بدون عذر */
+function ofAbsProc(s,unexc){const key=s.key||(norm(s.name)+'|'+s.grade);let st={};try{st=attStats(key);}catch(e){}
+ const acts=records.filter(r=>r.kind==='absact'&&norm(r.name)===norm(s.name)).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+ const stages=unexc?[['u3','٣ أيام'],['uc3','٣ أيام متصلة'],['u5','٥ أيام'],['u10','١٠ أيام']]:[['e3','٣ أيام'],['e5','٥ أيام'],['e10','١٠ أيام']];
+ const rows=stages.map(([k,sg])=>{const a=acts.find(x=>x.stage===k);const S=ABS_STAGES[k];
+   return `<tr><td style="${OF.td};white-space:nowrap">${sg}</td><td style="${OF.td};font-size:11px">${a&&S?S.steps.map(esc).join('، '):''}</td><td style="${OF.td};white-space:nowrap">${a?hijri(a.date):''}</td><td style="${OF.td}"></td><td style="${OF.td}"></td>${unexc?`<td style="${OF.td}"></td>`:''}</tr>`;}).join('');
+ return OF.page(OF.head(unexc?'نموذج إجراءات الغياب بدون عذر':'نموذج إجراءات الغياب بعذر')+`${OF.line('اسم الطالب/ الطالبة:',s.name,100)}<br>${OF.line('المرحلة:','الثانوية')}${OF.line('الصف:',OF.cls(s))}
+ <table style="width:100%;border-collapse:collapse;margin-top:8px"><tr><th style="${OF.th}">عدد أيام الغياب</th><th style="${OF.th}">الإجراء المتخذ</th><th style="${OF.th}">تاريخ الإجراء</th><th style="${OF.th}">توقيع الطالب</th><th style="${OF.th}">توقيع ولي الأمر</th>${unexc?`<th style="${OF.th}">عدد درجات المواظبة المحسومة</th>`:''}</tr>${rows}</table>
+ ${OF.sigs(OF.sig('مدير/مديرة المدرسة',OF.prin()))}`);}
+/* 17. تعهد الالتزام بالحضور */
+function ofAttPledge(s){let st={};try{st=attStats(s.key||(norm(s.name)+'|'+s.grade));}catch(e){}
+ return OF.page(OF.head('تعهد الالتزام بالحضور')+`<p>أنا الطالب/الطالبة: <b>${esc(s.name)}</b><br>بالصف: <b>${esc(OF.cls(s))}</b><br>أنني تغيبت عن الحضور للمدرسة بدون عذر لمدة: ${OF.dots(10)} أيام، بتاريخ: ${OF.dots(30)}</p><p>وأتعهد بالالتزام بالخطة التربوية والعلاجية المقدمة لتحسين الحضور، وعلى ذلك جرى التوقيع.</p>
+ ${OF.sigs(OF.sig('الطالب/الطالبة',s.name),OF.sig('ولي الأمر',''),OF.sig('مدير/مديرة المدرسة',OF.prin()))}`);}
+/* 4. نموذج رصد المعلم لمشكلة سلوكية */
+function ofTeacher(by,list){const rows=list.map((r,i)=>`<tr><td style="${OF.td};text-align:center">${i+1}</td><td style="${OF.td}">${esc(r.name)}</td><td style="${OF.td}">${esc(r.violation)}</td><td style="${OF.td};text-align:center">${DEGNAMES[D(r.degree)]}</td><td style="${OF.td}">${OF.steps(r).map(esc).join('، ')}</td><td style="${OF.td}"></td><td style="${OF.td};text-align:center">${r.proc||''}</td><td style="${OF.td}">${esc(r.period||'')}</td><td style="${OF.td};white-space:nowrap">${hijri(r.date)}</td></tr>`);
+ while(rows.length<10)rows.push(`<tr>${('<td style="'+OF.td+';height:28px"></td>').repeat(9)}</tr>`);
+ return OF.page(OF.head('نموذج رصد المعلم لمشكلة سلوكية')+`${OF.line('المادة:','')}${OF.line('الصف:','')}<table style="width:100%;border-collapse:collapse;margin-top:8px"><tr><th style="${OF.th}">م</th><th style="${OF.th}">اسم الطالب/الطالبة</th><th style="${OF.th}">المشكلة السلوكية</th><th style="${OF.th}">درجة المشكلة</th><th style="${OF.th}">الإجراء المتخذ</th><th style="${OF.th}">مدى الاستجابة</th><th style="${OF.th}">عدد مرات تكرار المشكلة السلوكية</th><th style="${OF.th}">الحصة</th><th style="${OF.th}">التاريخ</th></tr>${rows.join('')}</table>
+ ${OF.sigs(OF.sig('المعلم/المعلمة',by))}`);}
+/* واجهة النماذج في ملف الطالبة */
+function formsPanel(s){const V=OF.viols(s);const P=records.filter(r=>isPlan(r)&&inPlan(r,norm(s.name)));
+ const b=(id,t)=>`<button class="btn sm ghost" type="button" data-of="${id}">${t}</button>`;
+ return `<p class="hint">نماذج قواعد السلوك والمواظبة 1447هـ كما وردت في الدليل، مملوءة من بيانات الطالبة. الخانات الفارغة تُكتب باليد وتُوقّع.</p>
+ <h4>نماذج الطالبة</h4><div class="actions" style="flex-wrap:wrap">${b('commit','1. نموذج الالتزام المدرسي')}${s.recs.some(isExc)?b('exc','2. رصد درجات السلوك المتميز'):''}${V.length?b('viol','5. رصد مشكلة سلوكية'):''}${V.length?b('comp','6. فرص تعويض درجات السلوك الإيجابي'):''}${b('absE','15. إجراءات الغياب بعذر')}${b('absU','16. إجراءات الغياب بدون عذر')}${b('attp','17. تعهد الالتزام بالحضور')}${b('inv','10. خطاب دعوة ولي الأمر')}${b('meet','12. محضر اجتماع لجنة التوجيه')}</div>
+ ${P.length?`<h4>خطة تعديل السلوك</h4><div class="actions" style="flex-wrap:wrap">${P.map(p=>`<button class="btn sm ghost" type="button" data-of="plan" data-ofid="${esc(p.id)}">3. خطة تعديل السلوك — ${hijri(p.start||p.date)}</button>`).join('')}</div>`:''}
+ ${V.length?`<h4>نماذج كل مخالفة</h4>${V.slice().reverse().map(r=>`<div class="row" style="display:block"><div class="t">${esc(r.violation)} — الدرجة ${DEGNAMES[D(r.degree)]} · ${hijri(r.date)}</div><div class="actions" style="flex-wrap:wrap">${['notice:9. إشعار ولي الأمر','refer:7. إحالة طالبة','pledge:8. تعهد سلوكي','seize:11. محضر ضبط واقعة','meet:12. محضر لجنة التوجيه','inv:10. دعوة ولي الأمر'].map(x=>{const [k,t]=x.split(':');return `<button class="btn sm ghost" type="button" data-of="${k}" data-ofid="${esc(r.id)}">${t}</button>`;}).join('')}</div></div>`).join('')}`:''}
+ <div class="actions"><button class="btn ghost" type="button" id="backL">رجوع</button></div>`;}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-of]');if(!b)return;const s=students().find(x=>x.key===openKey);if(!s)return;
+ const k=b.dataset.of,id=b.dataset.ofid,r=id?records.find(x=>x.id===id):null;let h='';
+ if(k==='commit')h=ofCommit(s.name,s.grade,s.sec);else if(k==='exc')h=excFormHtml(s);else if(k==='viol')h=ofViolRec(s);else if(k==='comp')h=ofComp(s);
+ else if(k==='absE')h=ofAbsProc(s,false);else if(k==='absU')h=ofAbsProc(s,true);else if(k==='attp')h=ofAttPledge(s);
+ else if(k==='inv')h=ofInvite(s,r?'مناقشة المشكلة السلوكية: '+r.violation+' ووضع خطة تعديل السلوك':'');
+ else if(k==='meet')h=ofCommittee(null,r,s);else if(k==='plan'&&r)h=ofPlan(r,s.name,s);
+ else if(r&&k==='notice')h=ofNotice(r,s);else if(r&&k==='refer')h=ofRefer(r,s);else if(r&&k==='pledge')h=ofPledge(r,s);else if(r&&k==='seize')h=ofSeize(r,s);
+ if(h)doPrint(h,true);});
+
 /* نموذج الوزارة: نموذج رصد درجات السلوك المتميز — صفحة لكل طالبة */
 function excFormHtml(s){const X=s.recs.filter(isExc).slice().sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   const td='border:1px solid #555;padding:5px 4px;font-size:11.5px;vertical-align:middle';
@@ -1549,7 +1667,7 @@ function excFormHtml(s){const X=s.recs.filter(isExc).slice().sort((a,b)=>(a.date
   <table style="width:100%;border-collapse:collapse;text-align:center"><tr><th style="${th}">موضوع ممارسة السلوك المتميز</th><th style="${th}">نوع ممارسة السلوك المتميز</th><th style="${th}">تاريخ التنفيذ</th><th style="${th}">شواهد السلوك المتميز</th><th style="${th}">الدرجة المكتسبة</th><th style="${th}">اسم راصد السلوك</th><th style="${th}">توقيع راصد السلوك</th></tr>${rows.join('')}
   <tr><td colspan="4" style="${th};text-align:left">المجموع</td><td style="${th}"><b>${X.reduce((a,r)=>a+(+r.points||0),0)}</b></td><td colspan="2" style="${th}"></td></tr></table>
   <div style="margin-top:22px;font-size:13px;line-height:2.1"><b>مديرة المدرسة</b><br>الاسم: ${esc(settings.principal||DEF_PRINCIPAL)}<br>التوقيع: ............................<br>التاريخ: ${hijri(today())}</div></div>`;}
-function printExcForms(list){const L=list.filter(s=>s.recs.some(isExc));if(!L.length){toast('لا يوجد سلوك متميز مرصود');return;}doPrint(L.map(excFormHtml).join(''));}
+function printExcForms(list){const L=list.filter(s=>s.recs.some(isExc));if(!L.length){toast('لا يوجد سلوك متميز مرصود');return;}doPrint(L.map(excFormHtml).join(''),true);}
 function printReport(s){
   const rows=s.recs.map((r,i)=>isExc(r)
     ?`<tr><td>${i+1}</td><td>سلوك متميز</td><td>${esc(r.practice||r.note||'')}</td><td>—</td><td>+${+r.points||0}</td><td>${hijri(r.date)}</td><td>${esc(r.evidence||'')}</td></tr>`
@@ -2164,6 +2282,7 @@ document.addEventListener('click',async e=>{
   if(t.hasAttribute&&t.hasAttribute('data-restore')){t.closest('.confirm').remove();if(pendingRestore)doRestore();return;}
   if(t.id==='printN'){const s=students().find(x=>x.key===openKey);const r=records.find(x=>x.id===noticeId);if(s&&r)printNotice(r,s);return;}
   if(t.id==='printR'){const s=students().find(x=>x.key===openKey);if(s)printReport(s);return;}
+  if(t.id==='openForms'){sheetMode='forms';openStudent(openKey,true);return;}
   if(t.id==='printXF'){const s=students().find(x=>x.key===openKey);if(s)printExcForms([s]);return;}
   if(t.id==='showCode'){copyText(GAS_CODE,'نُسخ كود الربط، الصقيه في Apps Script');return;}
   if(t.id==='linkBtn'){t.disabled=true;await connectSheet($('#syncUrl').value);t.disabled=false;drawSyncPanel();return;}
@@ -2645,7 +2764,7 @@ async function markSess(date,period,cls,by){
   if(!ex)await store.add({kind:'sess',grade:cls.grade,section:cls.section||'',date,period,by,teacher:myName(),dev:DEV,createdAt:new Date().toISOString()});
 }
 const trep={ws:'',day:null};
-const APP_VER='20261213083958';
+const APP_VER='20261215091256';
 function showUpd(){if($('#updBar'))return;const b=document.createElement('button');b.id='updBar';b.type='button';b.textContent='يوجد تحديث للمنصة — اضغطي هنا للتحديث';b.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9999;background:var(--d5,#b4532a);color:#fff;border:0;border-radius:999px;padding:10px 18px;font:inherit;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.2)';b.onclick=()=>location.reload();document.body.appendChild(b);}
 function checkVer(auto){if(location.protocol!=='https:'||APP_VER.startsWith('__'))return;fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const APP_VER='([0-9]+)'/);if(!m||m[1]<=APP_VER)return;
   const busy=(typeof SYNC!=='undefined'&&SYNC.queue&&SYNC.queue.length)||(typeof absMarks!=='undefined'&&absMarks.size);if(auto&&!busy)location.reload();else showUpd();}).catch(()=>{});}
