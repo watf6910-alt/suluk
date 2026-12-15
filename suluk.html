@@ -1674,7 +1674,13 @@ function ovRefer(r,s){return OV.page(64,[...OV.hdr(212,236),OV.t(528,270,518,s.n
 function ovPledge(r,s){return OV.page(65,[...OV.hdr(236,260),OV.t(578,70,441,s.name),OV.t(638,70,477,OV.cls(s)),OV.t(593,430,510,OF.dayName(r.date)),OV.t(372,75,510,OV.hn(r.date)),OV.t(532,75,543,DEGNAMES[D(r.degree)]),OV.t(655,70,577,r.violation),OV.t(648,505,741,s.name,{fs:8.5}),OV.t(216,70,736,OF.prin(),{fs:9})]);}
 function ovNotice(r,s){const st=OF.steps(r);return OV.page(66,[...OV.hdr(191,215),OV.t(512,70,440,s.name),OV.t(635,70,478,OV.cls(s)),OV.t(318,75,541,DEGNAMES[D(r.degree)]),OV.t(655,75,575,r.violation+' ('+OV.hn(r.date)+')',{fs:10}),...[640,672,706].map((y,i)=>OV.t(670,80,y,st[i]||'',{fs:9.5,al:'right'})),OV.t(228,85,886,OF.prin())]);}
 function ovInvite(s,purpose,day,date){return OV.page(67,[...OV.hdr(236,260),OV.t(528,85,382,s.name),OV.t(652,85,413,OV.cls(s)),OV.t(490,425,481,day||'',{fs:9}),OV.t(473,80,513,purpose||'',{fs:9.5}),OV.t(233,95,665,OF.prin())]);}
-function ovSeize(r,s){return OV.page(68,[...OV.hdr(236,260),OV.t(555,68,414,s.name),OV.t(635,440,448,'الثانوية'),OV.t(420,68,448,OV.cls(s)),OV.t(582,405,482,r?r.violation:'',{fs:8.5}),OV.t(360,72,482,r?DEGNAMES[D(r.degree)]:''),OV.t(648,505,912,s.name,{fs:8.5}),OV.t(216,70,906,OF.prin(),{fs:9})]);}
+function szFind(s,date){const k=norm(s.name);return records.find(x=>x.kind==='mylog'&&!x.deleted&&x.sz&&(!date||x.date===date)&&x.stu&&k.includes(norm(x.stu)));}
+function ovSeize(r,s,z){if(!z){const m=szFind(s,r&&r.date);z=m?m.sz:{};}z=z||{};const prob=z.prob||(r?r.violation:''),deg=z.deg||(r?DEGNAMES[D(r.degree)]:'');
+ const ck={'صور':670,'فيديو':620,'محادثات':525,'أخرى':453}[z.type]||0;const W=(z.wit||[]).slice(0,7);
+ return OV.page(68,[...OV.hdr(236,260),OV.t(555,68,414,s.name),OV.t(635,440,448,'الثانوية'),OV.t(420,68,448,OV.cls(s)),OV.t(582,405,482,prob,{fs:8.5}),OV.t(360,72,482,deg),
+  ck?OV.t(ck+8,ck-8,566,'✓',{fs:11}):'',OV.t(408,238,566,z.other||'',{fs:8.5}),OV.t(565,287,598,z.place||'',{fs:8.5}),
+  ...W.flatMap((w,i)=>{const yt=685+i*23.3,yb=yt+23.3;return [OV.c(640,453,yt,yb,w[0]||'',8),OV.c(453,332,yt,yb,w[1]||'',8),OV.c(332,185,yt,yb,w[2]||'',7)];}),
+  OV.t(648,505,912,s.name,{fs:8.5}),OV.t(216,70,906,OF.prin(),{fs:9})]);}
 function ovMeet(m,r,s){const names=['نورة النغيمشي','هند الحربي','عواطف حمود الحربي'];
  return OV.page(69,[OV.t(115,20,190,settings.region||'تعليم القصيم',{fs:9}),OV.t(115,20,213,settings.school||DEF_SCHOOL,{fs:9}),
   OV.t(683,75,357,(m&&m.ag)||(s?'دراسة حالة الطالبة: '+s.name+' — '+OV.cls(s):'')+(m&&m.date?' — '+hijri(m.date):''),{fs:9,al:'right'}),
@@ -2813,7 +2819,7 @@ async function markSess(date,period,cls,by){
   if(!ex)await store.add({kind:'sess',grade:cls.grade,section:cls.section||'',date,period,by,teacher:myName(),dev:DEV,createdAt:new Date().toISOString()});
 }
 const trep={ws:'',day:null};
-const APP_VER='20261215104609';
+const APP_VER='20261215110119';
 function showUpd(){if($('#updBar'))return;const b=document.createElement('button');b.id='updBar';b.type='button';b.textContent='يوجد تحديث للمنصة — اضغطي هنا للتحديث';b.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9999;background:var(--d5,#b4532a);color:#fff;border:0;border-radius:999px;padding:10px 18px;font:inherit;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.2)';b.onclick=()=>location.reload();document.body.appendChild(b);}
 function checkVer(auto){if(location.protocol!=='https:'||APP_VER.startsWith('__'))return;fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const APP_VER='([0-9]+)'/);if(!m||m[1]<=APP_VER)return;
   const busy=(typeof SYNC!=='undefined'&&SYNC.queue&&SYNC.queue.length)||(typeof absMarks!=='undefined'&&absMarks.size);if(auto&&!busy)location.reload();else showUpd();}).catch(()=>{});}
@@ -3535,6 +3541,7 @@ function printMyLog(){const q=nsq(mlst.q);const L=(mlst.auto===false?myLogs():my
 function mlFormsHtml(S,PL){const parts=[ovViol(S),ovComp(S)];if(S.recs.some(isExc))parts.push(ovExc(S));
   (PL||[]).filter(p=>p.kind==='plan').forEach(p=>parts.push(ovPlan(p,S.name,S)));
   const k2=nsq(S.name.split(' ').slice(0,2).join(' '));records.filter(r=>r.kind==='dmeet'&&nsq(r.stu||'').includes(k2)).forEach(m=>parts.push(ovMeet(m,null,S)));
+  records.filter(r=>r.kind==='mylog'&&!r.deleted&&r.sz&&r.stu&&norm(S.name).includes(norm(r.stu))).forEach(m=>parts.push(ovSeize(S.recs.find(v=>!isAbsKind(v)&&!isExc(v)&&v.date===m.date)||null,S,{...m.sz,date:m.sz.date||m.date})));
   parts.push(ovAbs(S,true));
   return `<div style="page-break-before:always;break-before:page"></div>`+parts.join('');}
 function myLogBtn(){const b=$('#supMyLog');if(b){b.hidden=!canMyLog();b.textContent=isAdmin?'ملفي (الموجّهة)':'ملف الموجّهة';}}
