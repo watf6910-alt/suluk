@@ -1675,6 +1675,10 @@ function ovPledge(r,s){return OV.page(65,[...OV.hdr(236,260),OV.t(578,70,441,s.n
 function ovNotice(r,s){const st=OF.steps(r);return OV.page(66,[...OV.hdr(191,215),OV.t(512,70,440,s.name),OV.t(635,70,478,OV.cls(s)),OV.t(318,75,541,DEGNAMES[D(r.degree)]),OV.t(655,75,575,r.violation+' ('+OV.hn(r.date)+')',{fs:10}),...[640,672,706].map((y,i)=>OV.t(670,80,y,st[i]||'',{fs:9.5,al:'right'})),OV.t(228,85,886,OF.prin())]);}
 function ovInvite(s,purpose,day,date){return OV.page(67,[...OV.hdr(236,260),OV.t(528,85,382,s.name),OV.t(652,85,413,OV.cls(s)),OV.t(490,425,481,day||'',{fs:9}),OV.t(473,80,513,purpose||'',{fs:9.5}),OV.t(233,95,665,OF.prin())]);}
 function szFind(s,date){const k=norm(s.name);return records.find(x=>x.kind==='mylog'&&!x.deleted&&x.sz&&(!date||x.date===date)&&x.stu&&k.includes(norm(x.stu)));}
+function ovTeach(r,s){const rep=OF.viols(s).filter(x=>x.violation===r.violation&&(x.date||'')<=(r.date||'')).length;const C=[[713,691],[691,630],[630,535],[535,471],[471,383],[383,294],[294,211],[211,137],[137,64]];
+ const row=['1',s.name,r.violation,DEGNAMES[D(r.degree)],(r.proc?'الإجراء '+PROCNAMES[r.proc]+(OF.steps(r)[0]?': '+OF.steps(r)[0]:''):OF.steps(r)[0]||''),'',String(rep),OV.hn(r.date),r.period||''];
+ return OV.page(61,[...OV.hdr(236,260),OV.t(640,70,413,r.subject||''),OV.t(632,70,447,OV.cls(s)),
+  ...row.map((t,i)=>OV.c(C[i][0],C[i][1],574,626,t,i===4?6.5:8)),OV.t(233,90,926,r.by||'',{fs:9.5})]);}
 function ovSeize(r,s,z){if(!z){const m=szFind(s,r&&r.date);z=m?m.sz:{};}z=z||{};const prob=z.prob||(r?r.violation:''),deg=z.deg||(r?DEGNAMES[D(r.degree)]:'');
  const ck={'صور':670,'فيديو':620,'محادثات':525,'أخرى':453}[z.type]||0;const W=(z.wit||[]).slice(0,7);
  return OV.page(68,[...OV.hdr(236,260),OV.t(555,68,414,s.name),OV.t(635,440,448,'الثانوية'),OV.t(420,68,448,OV.cls(s)),OV.t(582,405,482,prob,{fs:8.5}),OV.t(360,72,482,deg),
@@ -1700,7 +1704,7 @@ function formsPanel(s){const V=OF.viols(s);const P=records.filter(r=>isPlan(r)&&
  return `<p class="hint">نماذج قواعد السلوك والمواظبة 1447هـ كما وردت في الدليل، مملوءة من بيانات الطالبة. الخانات الفارغة تُكتب باليد وتُوقّع.</p>
  <h4>نماذج الطالبة</h4><div class="actions" style="flex-wrap:wrap">${b('commit','1. نموذج الالتزام المدرسي')}${s.recs.some(isExc)?b('exc','2. رصد درجات السلوك المتميز'):''}${V.length?b('viol','5. رصد مشكلة سلوكية'):''}${V.length?b('comp','6. فرص تعويض درجات السلوك الإيجابي'):''}${b('absE','15. إجراءات الغياب بعذر')}${b('absU','16. إجراءات الغياب بدون عذر')}${b('attp','17. تعهد الالتزام بالحضور')}${b('inv','10. خطاب دعوة ولي الأمر')}${b('meet','12. محضر اجتماع لجنة التوجيه')}</div>
  ${P.length?`<h4>خطة تعديل السلوك</h4><div class="actions" style="flex-wrap:wrap">${P.map(p=>`<button class="btn sm ghost" type="button" data-of="plan" data-ofid="${esc(p.id)}">3. خطة تعديل السلوك — ${hijri(p.start||p.date)}</button>`).join('')}</div>`:''}
- ${V.length?`<h4>نماذج كل مخالفة</h4>${V.slice().reverse().map(r=>`<div class="row" style="display:block"><div class="t">${esc(r.violation)} — الدرجة ${DEGNAMES[D(r.degree)]} · ${hijri(r.date)}</div><div class="actions" style="flex-wrap:wrap">${['notice:9. إشعار ولي الأمر','refer:7. إحالة طالبة','pledge:8. تعهد سلوكي','seize:11. محضر ضبط واقعة','meet:12. محضر لجنة التوجيه','inv:10. دعوة ولي الأمر'].map(x=>{const [k,t]=x.split(':');return `<button class="btn sm ghost" type="button" data-of="${k}" data-ofid="${esc(r.id)}">${t}</button>`;}).join('')}</div></div>`).join('')}`:''}
+ ${V.length?`<h4>نماذج كل مخالفة</h4>${V.slice().reverse().map(r=>`<div class="row" style="display:block"><div class="t">${esc(r.violation)} — الدرجة ${DEGNAMES[D(r.degree)]} · ${hijri(r.date)}</div><div class="actions" style="flex-wrap:wrap">${['notice:9. إشعار ولي الأمر','refer:7. إحالة طالبة','pledge:8. تعهد سلوكي','teach:4. رصد المعلم لمشكلة سلوكية','seize:11. محضر ضبط واقعة','meet:12. محضر لجنة التوجيه','inv:10. دعوة ولي الأمر'].map(x=>{const [k,t]=x.split(':');return `<button class="btn sm ghost" type="button" data-of="${k}" data-ofid="${esc(r.id)}">${t}</button>`;}).join('')}</div></div>`).join('')}`:''}
  <div class="actions"><button class="btn ghost" type="button" id="backL">رجوع</button></div>`;}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-of]');if(!b)return;const s=students().find(x=>x.key===openKey);if(!s)return;
  const k=b.dataset.of,id=b.dataset.ofid,r=id?records.find(x=>x.id===id):null;let h='';
@@ -1708,7 +1712,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
  else if(k==='absE')h=ovAbs(s,false);else if(k==='absU')h=ovAbs(s,true);else if(k==='attp')h=ovAttp(s);
  else if(k==='inv')h=ovInvite(s,r?'مناقشة المشكلة السلوكية ('+r.violation+') ووضع خطة تعديل السلوك':'');
  else if(k==='meet')h=ovMeet(null,r,s);else if(k==='plan'&&r)h=ovPlan(r,s.name,s);
- else if(r&&k==='notice')h=ovNotice(r,s);else if(r&&k==='refer')h=ovRefer(r,s);else if(r&&k==='pledge')h=ovPledge(r,s);else if(r&&k==='seize')h=ovSeize(r,s);
+ else if(r&&k==='notice')h=ovNotice(r,s);else if(r&&k==='refer')h=ovRefer(r,s);else if(r&&k==='pledge')h=ovPledge(r,s);else if(r&&k==='seize')h=ovSeize(r,s);else if(r&&k==='teach')h=ovTeach(r,s);
  if(h)doPrint(h,true);});
 
 /* نموذج الوزارة: نموذج رصد درجات السلوك المتميز — صفحة لكل طالبة */
@@ -2819,7 +2823,7 @@ async function markSess(date,period,cls,by){
   if(!ex)await store.add({kind:'sess',grade:cls.grade,section:cls.section||'',date,period,by,teacher:myName(),dev:DEV,createdAt:new Date().toISOString()});
 }
 const trep={ws:'',day:null};
-const APP_VER='20261215110119';
+const APP_VER='20261215110341';
 function showUpd(){if($('#updBar'))return;const b=document.createElement('button');b.id='updBar';b.type='button';b.textContent='يوجد تحديث للمنصة — اضغطي هنا للتحديث';b.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9999;background:var(--d5,#b4532a);color:#fff;border:0;border-radius:999px;padding:10px 18px;font:inherit;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.2)';b.onclick=()=>location.reload();document.body.appendChild(b);}
 function checkVer(auto){if(location.protocol!=='https:'||APP_VER.startsWith('__'))return;fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const APP_VER='([0-9]+)'/);if(!m||m[1]<=APP_VER)return;
   const busy=(typeof SYNC!=='undefined'&&SYNC.queue&&SYNC.queue.length)||(typeof absMarks!=='undefined'&&absMarks.size);if(auto&&!busy)location.reload();else showUpd();}).catch(()=>{});}
